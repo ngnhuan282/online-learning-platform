@@ -1,56 +1,29 @@
-# Schema tổng hợp & Dữ liệu mẫu ChitChatGo
+# Khởi tạo, migration và dữ liệu mẫu
 
-## Kiến trúc 2 tầng (File A tổng hợp + File con trong từng service)
+Chuẩn bị file `.env` ở root theo `.env.example`, rồi bật Docker. Script `migrate.ps1` dùng `compose.yaml` của checkout này và chờ backend báo healthy.
 
-1. **File A tổng hợp (chạy 1 file duy nhất là có đủ 5 DB, 71 bảng và dữ liệu mẫu)**:
-   - [`infra/mysql/seed-data.sql`](seed-data.sql)
-   - Phần 1 tạo đầy đủ 5 database (`auth_db`, `course_db`, `learning_db`, `payment_db`, `ai_db`) và **71 bảng InnoDB** (với đầy đủ khóa chính, khóa ngoại, `CHECK`, `UNIQUE` và `INDEX` khai báo inline trong `CREATE TABLE IF NOT EXISTS`), khớp 100% với hợp của 5 file migration service.
-   - Phần 2 chạy stored procedure giao dịch `seed_chitchatgo_data()` để nạp dữ liệu hệ thống nền (`roles`, `permissions`, `role_permissions`, `community_topics`, `shop_items`, `engagement_settings`, `engagement_reward_rules`, `pro_plans`) và dữ liệu mẫu. Các bài Dictation mẫu dùng YouTube và có thể xem trong thư viện khi chưa bật S3.
-2. **File migration con trong từng service (gộp gọn 1 file duy nhất/service)**:
-   - `backend/auth-service/src/main/resources/db/migration/V1__init_auth_schema.sql` (`auth_db` — 12 bảng)
-   - `backend/course-service/src/main/resources/db/migration/V1__init_course_schema.sql` (`course_db` — 6 bảng)
-   - `backend/learning-service/src/main/resources/db/migration/V1__init_learning_schema.sql` (`learning_db` — 43 bảng)
-   - `backend/payment-service/src/main/resources/db/migration/V1__init_payment_schema.sql` (`payment_db` — 6 bảng)
-   - `backend/ai-service/src/main/resources/db/migration/V1__init_ai_schema.sql` (`ai_db` — 4 bảng)
+## Khởi tạo hoặc làm mới database local
 
-Cả 5 service đều đã bật `spring.flyway.baseline-on-migrate: true` với `baseline-version: 1`, nên bạn có thể chọn **một trong các cách** sau, cách nào cũng chạy ổn:
-
-### Cách 0 (khuyên dùng): Chỉ 1 lệnh Docker Compose
-
-`compose.yaml` đã gắn `seed-data.sql` vào `/docker-entrypoint-initdb.d/03-seed-data.sql`. Khi volume `mysql_data` **còn trống** (lần chạy đầu, hoặc sau `down -v`), MySQL tự tạo 5 DB, 5 user, 71 bảng và nạp dữ liệu mẫu trước khi báo healthy; sau đó các service khởi động, Flyway tạo baseline V1 và Hibernate kiểm tra schema.
+Chạy cùng một lệnh tại root cho cả hai trường hợp.
 
 ```powershell
-docker compose --profile backend up --build -d
+.\infra\mysql\migrate.ps1
 ```
 
-> Nếu volume đã có dữ liệu cũ thì MySQL sẽ bỏ qua toàn bộ script init. Muốn tạo lại từ đầu, chạy `docker compose --profile backend down -v` trước (lệnh này **xóa sạch** dữ liệu cũ).
+- **Chưa có bảng ứng dụng** — tạo schema bằng Flyway, khởi động backend và nạp dữ liệu mẫu.
+- **Đã có bảng ứng dụng** — dừng backend, **xóa toàn bộ dữ liệu và lịch sử Flyway** trong `auth_db`, `course_db`, `learning_db`, `payment_db` và `ai_db`, rồi tạo lại schema, khởi động backend và nạp dữ liệu mẫu.
 
-### Cách 1: Chạy độc lập 1 file duy nhất trên MySQL 8.4 trắng (không cần khởi chạy service trước)
+Các database ngoài danh sách và volume lưu file upload được giữ lại.
 
-```powershell
-mysql --default-character-set=utf8mb4 -uroot -p < infra/mysql/seed-data.sql
-```
+Script nhận `-ProjectName` và `-EnvFile` khi chạy một stack local riêng với cổng và thông tin kết nối riêng.
 
-Hoặc trên container `mysql` của Docker Compose:
+## Docker Compose và import SQL
 
-```powershell
-docker compose up -d --wait mysql
-docker compose cp infra/mysql/seed-data.sql mysql:/tmp/chitchatgo-seed.sql
-docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --default-character-set=utf8mb4 --batch -uroot < /tmp/chitchatgo-seed.sql'
-```
+Khi cần khởi động backend và giữ dữ liệu hiện có, dùng `docker compose --profile backend up --build -d`. Trên volume MySQL mới, lệnh Docker Compose tự nạp dữ liệu mẫu và Flyway ghi baseline V1. Script `migrate.ps1` để Flyway tạo schema trước khi nạp dữ liệu mẫu.
 
-Nếu sau đó khởi động 5 Spring Boot service, Flyway sẽ tự nhận diện schema đã tồn tại, tạo baseline ở `V1`, và Hibernate `ddl-auto: validate` xác thực toàn bộ 71 bảng.
+[`seed-data.sql`](seed-data.sql) có thể import trực tiếp vào MySQL 8.4. File tạo schema nếu thiếu và nạp dữ liệu mẫu trong một transaction, với rollback nếu đụng ID hoặc khóa tự nhiên.
 
-### Cách 2: Khởi động backend để Flyway tạo bảng trước, rồi nạp `seed-data.sql`
-
-```powershell
-docker compose down -v
-docker compose --profile backend up --build -d --wait
-docker compose cp infra/mysql/seed-data.sql mysql:/tmp/chitchatgo-seed.sql
-docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --default-character-set=utf8mb4 --batch -uroot < /tmp/chitchatgo-seed.sql'
-```
-
-Các lệnh `CREATE DATABASE IF NOT EXISTS` và `CREATE TABLE IF NOT EXISTS` sẽ giữ nguyên bảng và bảng lịch sử `flyway_schema_history` hiện có, sau đó procedure `seed_chitchatgo_data()` nạp dữ liệu mẫu trong 1 transaction (rollback toàn bộ nếu có xung đột ID/khóa tự nhiên).
+Mỗi service tiếp tục sở hữu migration Flyway trong `src/main/resources/db/migration/`. Các bản V1 lần lượt tạo 12 bảng Auth, 6 bảng Course, 43 bảng Learning, 6 bảng Payment và 4 bảng AI.
 
 ## Tài khoản mẫu
 
@@ -72,11 +45,13 @@ Các bảng nghiệp vụ và RBAC có ít nhất 15 dòng mẫu mỗi bảng. C
 
 | Database | Dữ liệu sau khi chạy `seed-data.sql` |
 | --- | --- |
-| `auth_db` | 18 `users`, 19 `user_roles`, 54 `permissions`, 54 `role_permissions`, 18 `refresh_tokens` (hết hạn/thu hồi), 16 `admin_audit_logs`, 15 `user_external_identities`, 15 `google_link_intents`, 15 `oauth_login_codes`, 15 `password_reset_tokens`, 15 `password_reset_rate_limits` |
+| `auth_db` | 62 `users`, 63 `user_roles`, 54 `permissions`, 54 `role_permissions`, 18 `refresh_tokens` (hết hạn/thu hồi), 16 `admin_audit_logs`, 15 `user_external_identities`, 15 `google_link_intents`, 15 `oauth_login_codes`, 15 `password_reset_tokens`, 15 `password_reset_rate_limits` |
 | `course_db` | 15 `categories`, 18 `courses` (16 `PUBLISHED`, 1 `DRAFT`, 1 `ARCHIVED`), 36 `sections`, 54 `lessons`, 24 `lesson_resources`, 33 `reviews` khớp `avg_rating`/`review_count` |
-| `learning_db` | 20 `enrollments`, 16 `payment_enrollment_receipts`, 26 `lesson_progress`, 16 `quizzes`, 32 `quiz_questions`, 128 `quiz_options`, 18 `quiz_attempts`, 34 `quiz_answers`, 20 `notifications`, 18 `learner_profiles`, 26 `learning_xp_events`, 25 `learning_activity_days`, 20 `learner_rewards`, 15 `community_topics`, 18 `community_posts`, 24 `community_comments`, 15 `shop_items`, 28 `shop_inventory`, 18 `shop_purchases`, 16 `learning_frozen_days`, 15 `pro_memberships`, 18 `pro_grants`, 16 `pro_activation_codes`, 15 `pro_activation_attempts`, 15 `engagement_reward_rules`, 15 `learner_admin_adjustments`, 16 `learning_admin_audit`, 15 `gem_topup_receipts`, 15 `toeic_exams`, 16 `toeic_attempts`, 16 `toeic_lesson_progress`, 18 `toeic_notes`, 15 `toeic_media`, 15 bài YouTube cùng phiên bản và liên kết workbook, 16 `dictation_attempts`, 37 `dictation_responses` |
+| `learning_db` | 20 `enrollments`, 16 `payment_enrollment_receipts`, 26 `lesson_progress`, 16 `quizzes`, 32 `quiz_questions`, 128 `quiz_options`, 18 `quiz_attempts`, 34 `quiz_answers`, 20 `notifications`, 62 `learner_profiles`, 86 `learning_xp_events`, 25 `learning_activity_days`, 20 `learner_rewards`, 15 `community_topics`, 18 `community_posts`, 24 `community_comments`, 15 `shop_items`, 28 `shop_inventory`, 18 `shop_purchases`, 16 `learning_frozen_days`, 15 `pro_memberships`, 18 `pro_grants`, 16 `pro_activation_codes`, 15 `pro_activation_attempts`, 15 `engagement_reward_rules`, 15 `learner_admin_adjustments`, 16 `learning_admin_audit`, 15 `gem_topup_receipts`, 15 `toeic_exams`, 16 `toeic_attempts`, 16 `toeic_lesson_progress`, 18 `toeic_notes`, 15 `toeic_media`, 15 bài YouTube cùng phiên bản và liên kết workbook, 16 `dictation_attempts`, 37 `dictation_responses` |
 | `payment_db` | 15 `pro_plans` (3 gói gốc đang mở bán + 12 gói chiến dịch), 36 `orders` (17 `COURSE`, 4 `PRO`, 15 `GEM_TOPUP`), 36 `order_items`, 36 `payments` (`MOCK`), 36 `payment_transactions`, 15 `payment_admin_audit` |
 | `ai_db` | 16 `ai_conversations`, 32 `ai_messages` (16 `USER` + 16 `AI`), 16 `ai_usage_logs`, 16 `ai_daily_usage` |
+
+Bảng xếp hạng có 60 học viên mẫu, gồm 16 tài khoản học viên đã có trong seed và 44 hồ sơ chỉ dùng để hiển thị thứ hạng. Sau mỗi lần nạp seed, XP mẫu xuất hiện trong tháng hiện tại và danh sách hiển thị 20 học viên mỗi trang.
 
 ## Kiểm chứng độc lập
 

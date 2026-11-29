@@ -112,8 +112,15 @@ node infra/scripts/production.mjs status --env-file .env.production --project sg
 Script kiểm tra cấu hình mà không in secret; `up` build image có release tag và đợi
 health check. Container backend dùng non-root user, filesystem chỉ đọc, `/tmp` riêng,
 drop capabilities và giới hạn RAM/PID; xem [Docker Compose services](https://docs.docker.com/reference/compose-file/services/).
-Không chạy seed demo ở production. Flyway tự nâng schema bằng migration mới.
+Workflow sao lưu MySQL trước mỗi lần deploy. Cả khi merge vào nhánh `production` và khi bấm
+**Run workflow**, workflow giữ database hiện có và để Flyway áp dụng migration khi khởi động
+service. Sau khi service báo healthy, workflow cập nhật các bài Dictation mẫu và liên kết workbook.
+Việc reset dữ liệu mẫu được thực hiện ở môi trường local.
+
 Volume AI cũ thiếu quyền DDL cần [script nâng quyền theo phạm vi ai_db](../../infra/mysql/README.md).
+
+Nếu database đã có admin, `BOOTSTRAP_ADMIN_ENABLED` có thể để `false` hoặc bỏ trống.
+Tài khoản và mật khẩu hiện có được giữ trong MySQL qua các lần deploy.
 
 Lần đầu, bật `BOOTSTRAP_ADMIN_ENABLED=true`, cung cấp email chưa được sử dụng và
 mật khẩu 12+ ký tự có HOA/thường/số, tối đa 72 byte UTF-8. Bootstrap chỉ tạo khi chưa
@@ -189,6 +196,23 @@ Rollback image: giữ image/tag của release trước, đổi `RELEASE_TAG` và
 `up -d --no-build --wait`. Không tự downgrade database hoặc trỏ code cũ vào schema
 không tương thích. Với migration không tương thích, dùng bản sao lưu và kế hoạch
 khôi phục đã thử trên stack riêng; Flyway validation vẫn phải bật.
+
+### Nạp mẫu cho bảng xếp hạng
+
+Sau khi bản chứa script đã deploy và Flyway đã chạy xong, có thể nạp 60 hồ sơ mẫu
+từ thư mục repo trên VPS Ubuntu bằng lệnh sau.
+
+```bash
+node infra/scripts/production.mjs seed-leaderboard --env-file .env.production --project sgsphere-production --confirm-project sgsphere-production
+```
+
+Lệnh tạo bản sao lưu MySQL cùng manifest checksum trong `backups/` rồi chỉ chạy
+khối `leaderboard-only` trong [seed-data.sql](../../infra/mysql/seed-data.sql).
+Nó thêm các hồ sơ tên `Học viên mẫu 01` đến `Học viên mẫu 60`, với tài khoản khóa
+và không có thông tin đăng nhập. XP mẫu xuất hiện trong tháng chạy lệnh. Chạy lại
+giữ nguyên số hồ sơ và số sự kiện XP mẫu. Khi chạy vào tháng khác, các sự kiện XP
+mẫu chuyển sang tháng hiện tại. Học viên thật và XP của họ vẫn được giữ nguyên.
+Dòng `leaderboard_demo_members` trong kết quả dự kiến là `60`.
 
 ## 6. Kiểm tra trước khi mở traffic
 

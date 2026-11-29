@@ -26,8 +26,8 @@ EXPECTED_COUNTS = {
     'auth_db.roles': 2,
     'auth_db.permissions': 54,
     'auth_db.role_permissions': 54,
-    'auth_db.users': 20,
-    'auth_db.user_roles': 19,
+    'auth_db.users': 64,
+    'auth_db.user_roles': 63,
     'auth_db.refresh_tokens': 18,
     'auth_db.admin_audit_logs': 16,
     'auth_db.user_external_identities': 15,
@@ -54,8 +54,8 @@ EXPECTED_COUNTS = {
     'learning_db.quiz_attempts': 18,
     'learning_db.quiz_answers': 34,
     'learning_db.notifications': 20,
-    'learning_db.learner_profiles': 18,
-    'learning_db.learning_xp_events': 26,
+    'learning_db.learner_profiles': 62,
+    'learning_db.learning_xp_events': 86,
     'learning_db.learning_activity_days': 25,
     'learning_db.learner_rewards': 20,
     'learning_db.community_topics': 15,
@@ -261,6 +261,16 @@ def verify():
     assert count('auth_db.users', "email='user@gmail.com' AND full_name='Edited learner profile'") == 1
     assert count('auth_db.users', "id=1 AND status='LOCKED' AND password_hash='existing-hash'") == 1
     assert histories() == before, 'Seed must not change Flyway metadata'
+
+    leaderboard_path = '/api/v1/learning/engagement/leaderboard'
+    for period in ('month', 'all'):
+        ranked_users = set()
+        for page in range(3):
+            board = api('learning', f'{leaderboard_path}?period={period}&page={page}&size=20')['data']
+            assert board['totalElements'] == 60 and board['totalPages'] == 3
+            assert [item['rank'] for item in board['content']] == list(range(page * 20 + 1, page * 20 + 21))
+            ranked_users.update(item['userId'] for item in board['content'])
+        assert len(ranked_users) == 60, period
 
     # A late payment collision rolls back credential changes and all earlier tables too.
     sql("UPDATE payment_db.orders SET order_code='existing-unrelated-order' WHERE id=1;")
