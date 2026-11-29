@@ -208,10 +208,11 @@ node infra/scripts/production.mjs seed-leaderboard --env-file .env.production --
 
 Lệnh tạo bản sao lưu MySQL cùng manifest checksum trong `backups/` rồi chỉ chạy
 khối `leaderboard-only` trong [seed-data.sql](../../infra/mysql/seed-data.sql).
-Nó thêm các hồ sơ tên `Học viên mẫu 01` đến `Học viên mẫu 60`, với tài khoản khóa
-và không có thông tin đăng nhập. XP mẫu xuất hiện trong tháng chạy lệnh. Chạy lại
-giữ nguyên số hồ sơ và số sự kiện XP mẫu. Khi chạy vào tháng khác, các sự kiện XP
-mẫu chuyển sang tháng hiện tại. Học viên thật và XP của họ vẫn được giữ nguyên.
+Lệnh đồng bộ họ tên, XP và khung đại diện của 60 hồ sơ mẫu với dữ liệu local.
+Nếu đã nạp các hồ sơ `Học viên mẫu 01` đến `Học viên mẫu 60`, chạy lại để cập nhật
+chính các hồ sơ đó. Các tài khoản mẫu được khóa và không có thông tin đăng nhập.
+Lệnh đồng bộ điểm tháng hiện tại và lịch sử XP mẫu để hiển thị ở mục Tất cả.
+Chạy lại giữ nguyên số hồ sơ. Học viên thật và XP của họ vẫn được giữ nguyên.
 Dòng `leaderboard_demo_members` trong kết quả dự kiến là `60`.
 
 ## 6. Kiểm tra trước khi mở traffic
