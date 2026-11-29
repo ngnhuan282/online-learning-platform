@@ -3468,20 +3468,79 @@ VALUES (COALESCE(GET_LOCK(@leaderboard_seed_lock, 10), FALSE));
 CREATE TEMPORARY TABLE leaderboard_seed_members
 SELECT email FROM auth_db.users WHERE FALSE;
 ALTER TABLE leaderboard_seed_members
+    ADD COLUMN fixture_no SMALLINT PRIMARY KEY,
     ADD COLUMN display_name VARCHAR(100) NOT NULL,
-    ADD COLUMN xp INT NOT NULL,
+    ADD COLUMN total_xp INT NOT NULL,
+    ADD COLUMN active_frame VARCHAR(32),
     ADD COLUMN existing_user_id BIGINT;
 
-INSERT INTO leaderboard_seed_members (email, display_name, xp)
-WITH RECURSIVE member_numbers AS (
-    SELECT 1 AS n
-    UNION ALL
-    SELECT n + 1 FROM member_numbers WHERE n < 60
-)
-SELECT CONCAT('leaderboard-demo-', LPAD(n, 2, '0'), '@example.test'),
-       CONCAT('Học viên mẫu ', LPAD(n, 2, '0')),
-       (61 - n) * 5
-FROM member_numbers;
+-- Leaderboard data mirrors the local seed above, using the base codes for equivalent frame art.
+-- Keep fixture numbers stable so existing production accounts are updated in place.
+INSERT INTO leaderboard_seed_members (fixture_no, email, display_name, total_xp, active_frame)
+SELECT fixture_no, CONCAT('leaderboard-demo-', LPAD(fixture_no, 2, '0'), '@example.test'),
+       display_name, total_xp, active_frame
+FROM (VALUES
+    ROW(1, 'Nguyễn Văn A', 1450, 'FRAME_OWL'),
+    ROW(2, 'Trần Thị B', 1120, 'FRAME_KITTY'),
+    ROW(3, 'Lê Văn C', 680, 'FRAME_CLASSIC'),
+    ROW(4, 'Hoàng Văn E', 1690, 'FRAME_OWL'),
+    ROW(5, 'Nguyễn Minh Khôi', 840, 'FRAME_KOALA'),
+    ROW(6, 'Võ Thảo Vy', 1340, 'FRAME_BUNNY'),
+    ROW(7, 'Đặng Quốc Bảo', 1520, 'FRAME_OWL'),
+    ROW(8, 'Bùi Ngọc Hân', 1280, 'FRAME_KITTY'),
+    ROW(9, 'Đỗ Gia Huy', 960, 'FRAME_CLASSIC'),
+    ROW(10, 'Ngô Khánh Linh', 1780, 'FRAME_BUNNY'),
+    ROW(11, 'Dương Tuấn Kiệt', 540, 'FRAME_CLASSIC'),
+    ROW(12, 'Lý Thanh Trúc', 1080, 'FRAME_BUNNY'),
+    ROW(13, 'Trương Hoàng Nam', 910, 'FRAME_KOALA'),
+    ROW(14, 'Phan Mỹ Duyên', 2340, 'FRAME_OWL'),
+    ROW(15, 'Vũ Đức Thịnh', 720, 'FRAME_KITTY'),
+    ROW(16, 'Đinh Lan Anh', 640, 'FRAME_CLASSIC'),
+    ROW(17, 'Nguyễn Hà My', 805, NULL),
+    ROW(18, 'Trần Phúc An', 750, NULL),
+    ROW(19, 'Lê Bảo Ngọc', 695, NULL),
+    ROW(20, 'Phạm Minh Anh', 640, NULL),
+    ROW(21, 'Võ Thành Đạt', 585, NULL),
+    ROW(22, 'Bùi Tú Linh', 530, NULL),
+    ROW(23, 'Đỗ Nhật Minh', 475, NULL),
+    ROW(24, 'Ngô Thu Trang', 420, NULL),
+    ROW(25, 'Dương Anh Khoa', 365, NULL),
+    ROW(26, 'Lý Quỳnh Chi', 310, NULL),
+    ROW(27, 'Trương Đức Huy', 255, NULL),
+    ROW(28, 'Phan Hải Yến', 200, NULL),
+    ROW(29, 'Vũ Bảo Long', 145, NULL),
+    ROW(30, 'Đinh Thảo Nhi', 90, NULL),
+    ROW(31, 'Nguyễn Quốc Việt', 805, NULL),
+    ROW(32, 'Trần Mai Phương', 750, NULL),
+    ROW(33, 'Lê Thanh Bình', 695, NULL),
+    ROW(34, 'Phạm Khánh Vân', 640, NULL),
+    ROW(35, 'Võ Đức Mạnh', 585, NULL),
+    ROW(36, 'Bùi Ngọc Ánh', 530, NULL),
+    ROW(37, 'Đỗ Minh Quân', 475, NULL),
+    ROW(38, 'Ngô Anh Thư', 420, NULL),
+    ROW(39, 'Dương Văn Phúc', 365, NULL),
+    ROW(40, 'Lý Bảo Trâm', 310, NULL),
+    ROW(41, 'Trương Tuấn Anh', 255, NULL),
+    ROW(42, 'Phan Hoài Thu', 200, NULL),
+    ROW(43, 'Vũ Sơn Tùng', 145, NULL),
+    ROW(44, 'Đinh Minh Châu', 90, NULL),
+    ROW(45, 'Hồ Quốc Hưng', 805, NULL),
+    ROW(46, 'Mai Thanh Huyền', 750, NULL),
+    ROW(47, 'Lương Tiến Dũng', 695, NULL),
+    ROW(48, 'Tạ Mỹ Linh', 640, NULL),
+    ROW(49, 'Cao Đức Toàn', 585, NULL),
+    ROW(50, 'Lâm Thảo Nguyên', 530, NULL),
+    ROW(51, 'Đặng Gia Bảo', 475, NULL),
+    ROW(52, 'Tô Ngọc Diệp', 420, NULL),
+    ROW(53, 'Hà Minh Đức', 365, NULL),
+    ROW(54, 'Chu Thu Hằng', 310, NULL),
+    ROW(55, 'Lưu Quốc Khánh', 255, NULL),
+    ROW(56, 'Trịnh Yến Nhi', 200, NULL),
+    ROW(57, 'Đào Quang Hải', 145, NULL),
+    ROW(58, 'Vương Lan Chi', 90, NULL),
+    ROW(59, 'Trần Nhật Tân', 805, NULL),
+    ROW(60, 'Nguyễn Kim Oanh', 750, NULL)
+) AS fixtures(fixture_no, display_name, total_xp, active_frame);
 
 START TRANSACTION;
 
@@ -3502,7 +3561,8 @@ SELECT NOT EXISTS (
 INSERT INTO auth_db.users (email, full_name, status, biography)
 SELECT email, display_name, 'LOCKED', @leaderboard_seed_marker
 FROM leaderboard_seed_members
-WHERE existing_user_id IS NULL;
+WHERE existing_user_id IS NULL
+ORDER BY fixture_no;
 
 -- An independently restored Auth database can allocate an ID with an orphaned Learning profile.
 INSERT INTO leaderboard_seed_checks (profiles_available)
@@ -3514,22 +3574,69 @@ SELECT NOT EXISTS (
     WHERE m.existing_user_id IS NULL
 );
 
-INSERT INTO learning_db.learner_profiles (user_id, display_name, total_xp)
-SELECT u.id, m.display_name, m.xp
+UPDATE auth_db.users u
+JOIN leaderboard_seed_members m ON u.id = m.existing_user_id
+SET u.full_name = m.display_name, u.updated_at = CURRENT_TIMESTAMP(6)
+WHERE CAST(u.full_name AS BINARY) <> CAST(m.display_name AS BINARY);
+
+INSERT INTO learning_db.learner_profiles (user_id, display_name, total_xp, active_frame)
+SELECT u.id, m.display_name, m.total_xp, m.active_frame
 FROM leaderboard_seed_members m
 JOIN auth_db.users u ON u.email = m.email
-LEFT JOIN learning_db.learner_profiles p ON p.user_id = u.id
-WHERE p.user_id IS NULL;
+ON DUPLICATE KEY UPDATE display_name = m.display_name, total_xp = m.total_xp, active_frame = m.active_frame;
+
+-- Reuse this month's timestamp, keeping demo scores with equal XP ordered by user ID.
+SELECT COALESCE(MIN(e.earned_at), CURRENT_TIMESTAMP) INTO @leaderboard_seed_earned_at
+FROM leaderboard_seed_members m
+JOIN auth_db.users u ON u.email = m.email
+JOIN learning_db.learning_xp_events e
+    ON e.user_id = u.id AND e.source_type = 'DEMO_LEADERBOARD' AND e.source_id = 1
+WHERE EXTRACT(YEAR_MONTH FROM e.earned_at) = EXTRACT(YEAR_MONTH FROM CURRENT_TIMESTAMP);
 
 INSERT INTO learning_db.learning_xp_events (user_id, source_type, source_id, xp, earned_at)
-SELECT u.id, 'DEMO_LEADERBOARD', 1, m.xp, CURRENT_TIMESTAMP
+SELECT u.id, 'DEMO_LEADERBOARD', 1,
+       IF(m.fixture_no <= 16, LEAST(900, m.total_xp DIV 2), m.total_xp),
+       @leaderboard_seed_earned_at
 FROM leaderboard_seed_members m
 JOIN auth_db.users u ON u.email = m.email
-ON DUPLICATE KEY UPDATE earned_at = IF(
-    EXTRACT(YEAR_MONTH FROM learning_xp_events.earned_at) = EXTRACT(YEAR_MONTH FROM CURRENT_TIMESTAMP),
-    learning_xp_events.earned_at,
-    CURRENT_TIMESTAMP
-);
+ON DUPLICATE KEY UPDATE xp = IF(m.fixture_no <= 16, LEAST(900, m.total_xp DIV 2), m.total_xp),
+    earned_at = @leaderboard_seed_earned_at;
+
+-- Copy historical scores for the all-time view without creating lesson or quiz activity.
+INSERT INTO learning_db.learning_xp_events (user_id, source_type, source_id, xp, earned_at)
+SELECT u.id, 'DEMO_RANK_HIST', h.event_no, h.xp,
+       DATE_SUB('2026-10-20 15:00:00', INTERVAL h.days_ago DAY)
+FROM (VALUES
+    ROW(1, 1, 20, 23),
+    ROW(2, 2, 20, 20),
+    ROW(3, 4, 20, 16),
+    ROW(4, 1, 20, 27),
+    ROW(5, 1, 20, 25),
+    ROW(6, 1, 20, 23),
+    ROW(7, 5, 20, 15),
+    ROW(8, 6, 20, 14),
+    ROW(9, 6, 20, 5),
+    ROW(10, 7, 20, 13),
+    ROW(11, 7, 20, 11),
+    ROW(12, 8, 20, 12),
+    ROW(13, 9, 20, 11),
+    ROW(14, 10, 20, 10),
+    ROW(15, 11, 20, 12),
+    ROW(16, 13, 20, 8),
+    ROW(17, 1, 10, 15),
+    ROW(18, 2, 10, 14),
+    ROW(19, 3, 10, 13),
+    ROW(20, 4, 10, 11),
+    ROW(21, 1, 10, 22),
+    ROW(22, 5, 10, 12),
+    ROW(23, 6, 10, 11),
+    ROW(24, 10, 10, 10),
+    ROW(25, 8, 10, 9),
+    ROW(26, 7, 10, 9)
+) AS h(event_no, fixture_no, xp, days_ago)
+JOIN leaderboard_seed_members m ON m.fixture_no = h.fixture_no
+JOIN auth_db.users u ON u.email = m.email
+ON DUPLICATE KEY UPDATE xp = h.xp;
 
 COMMIT;
 
