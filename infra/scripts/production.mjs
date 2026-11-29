@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { readFile, writeFile, stat } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile, stat } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
 import { createGzip, createGunzip } from 'node:zlib';
+import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +18,7 @@ for (let index = 3; index < process.argv.length; index += 2) {
   const key = process.argv[index];
   if (!['--env-file', '--project', '--file', '--confirm-project'].includes(key) || !process.argv[index + 1])
     throw new Error(
-      'Use --env-file, --project and (for backups) --file; restore also requires --confirm-project',
+      'Use --env-file, --project and (for backups) --file; restore and seed-leaderboard require --confirm-project',
     );
   options[key.slice(2)] = process.argv[index + 1];
 }
@@ -76,6 +77,50 @@ function requireFile() {
   return resolve(options.file);
 }
 
+async function backupDatabase(file, release) {
+  for (const path of [file, file + '.json']) {
+    try {
+      await stat(path);
+      throw new Error('Backup destination already exists; choose a new filename');
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }
+  const { child, done } = start(
+    [
+      'exec',
+      '-T',
+      'mysql',
+      'sh',
+      '-c',
+      'export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"; exec mysqldump -uroot --single-transaction --routines --triggers --events --hex-blob --no-tablespaces --databases auth_db course_db learning_db payment_db ai_db',
+    ],
+    true,
+  );
+  child.stdin.end();
+  try {
+    await Promise.all([
+      pipeline(child.stdout, createGzip(), createWriteStream(file, { flags: 'wx', mode: 0o600 })),
+      done,
+    ]);
+  } catch (error) {
+    child.kill();
+    throw error;
+  }
+  const manifest = {
+    format: 1,
+    project,
+    release,
+    createdAt: new Date().toISOString(),
+    databases,
+    sha256: await digest(file),
+  };
+  await writeFile(file + '.json', JSON.stringify(manifest, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+  console.log(
+    'Backup and checksum manifest written. Store both securely outside this host; S3 media needs its own versioning/backup policy.',
+  );
+}
+
 try {
   const env = await loadProductionEnv(envFile);
   if (['check', 'up'].includes(command)) {
@@ -104,15 +149,24 @@ try {
   } else if (command === 'status') {
     await docker('ps', '-a');
   } else if (command === 'backup') {
-    const file = requireFile();
-    for (const path of [file, file + '.json']) {
-      try {
-        await stat(path);
-        throw new Error('Backup destination already exists; choose a new filename');
-      } catch (error) {
-        if (error.code !== 'ENOENT') throw error;
-      }
-    }
+    await backupDatabase(requireFile(), env.RELEASE_TAG);
+  } else if (command === 'seed-leaderboard') {
+    if (options['confirm-project'] !== project)
+      throw new Error('Pass --confirm-project with the exact target project name to seed the leaderboard');
+
+    const seedData = await readFile(resolve(root, 'infra/mysql/seed-data.sql'), 'utf8');
+    const leaderboardSql = seedData.match(
+      /^\/\* BEGIN leaderboard-only\r?\n([\s\S]+?)\r?\nEND leaderboard-only \*\/\r?$/m,
+    )?.[1];
+    if (!leaderboardSql?.trim()) throw new Error('Missing leaderboard-only SQL block in infra/mysql/seed-data.sql');
+
+    const backupDirectory = resolve(root, 'backups');
+    await mkdir(backupDirectory, { recursive: true, mode: 0o700 });
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const file = resolve(backupDirectory, `before-leaderboard-${project}-${timestamp}-${randomUUID()}.sql.gz`);
+    await backupDatabase(file, env.RELEASE_TAG);
+    console.log(`Backup: ${file}`);
+
     const { child, done } = start(
       [
         'exec',
@@ -120,32 +174,20 @@ try {
         'mysql',
         'sh',
         '-c',
-        'export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"; exec mysqldump -uroot --single-transaction --routines --triggers --events --hex-blob --no-tablespaces --databases auth_db course_db learning_db payment_db ai_db',
+        'export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"; exec mysql --default-character-set=utf8mb4 --batch -uroot',
       ],
       true,
     );
-    child.stdin.end();
+    child.stdout.pipe(process.stdout, { end: false });
     try {
       await Promise.all([
-        pipeline(child.stdout, createGzip(), createWriteStream(file, { flags: 'wx', mode: 0o600 })),
+        pipeline(Readable.from([leaderboardSql]), child.stdin),
         done,
       ]);
     } catch (error) {
       child.kill();
       throw error;
     }
-    const manifest = {
-      format: 1,
-      project,
-      release: env.RELEASE_TAG,
-      createdAt: new Date().toISOString(),
-      databases,
-      sha256: await digest(file),
-    };
-    await writeFile(file + '.json', JSON.stringify(manifest, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
-    console.log(
-      'Backup and checksum manifest written. Store both securely outside this host; S3 media needs its own versioning/backup policy.',
-    );
   } else if (command === 'restore') {
     const file = requireFile();
     if (options['confirm-project'] !== project)
@@ -194,7 +236,7 @@ try {
     );
   } else
     throw new Error(
-      'Usage: node infra/scripts/production.mjs check|up|status|backup|restore --env-file .env.production --project sgsphere-production [--file backup.sql.gz] [--confirm-project sgsphere-production]',
+      'Usage: node infra/scripts/production.mjs check|up|status|backup|restore|seed-leaderboard --env-file .env.production --project sgsphere-production [--file backup.sql.gz] [--confirm-project sgsphere-production]',
     );
 } catch (error) {
   console.error(error.message);

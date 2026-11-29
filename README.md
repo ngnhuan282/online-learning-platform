@@ -979,17 +979,17 @@ docker compose --profile backend down
 
 ---
 
-## Dữ liệu mẫu cho toàn hệ thống
+## Khởi tạo database và dữ liệu mẫu
 
-Sau khi backend đã tạo schema bằng Flyway, chạy tại root:
+Sau khi chuẩn bị `.env` và bật Docker, chạy tại root.
 
 ```powershell
-docker compose cp infra/mysql/seed-data.sql mysql:/tmp/chitchatgo-seed.sql
-
-docker compose exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --default-character-set=utf8mb4 --batch -uroot < /tmp/chitchatgo-seed.sql'
+.\infra\mysql\migrate.ps1
 ```
 
-File `infra/mysql/seed-data.sql` tạo tài khoản `admin@gmail.com` / `Admin123`, `user@gmail.com` / `User123`, khóa học, giáo trình và dữ liệu Learning/Payment mẫu. Seed giữ nguyên ID tài khoản đã có và có thể chạy lại. Hướng dẫn chi tiết: [infra/mysql/README.md](infra/mysql/README.md).
+Script khởi tạo database local, chạy Flyway, nạp dữ liệu mẫu và khởi động backend. **Nếu đã có bảng ứng dụng, lệnh tự xóa toàn bộ dữ liệu trong 5 database ứng dụng local trước khi tạo lại.**
+
+[Hướng dẫn database và tài khoản mẫu](infra/mysql/README.md)
 
 ## ChitChatGo
 

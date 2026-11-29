@@ -4,10 +4,15 @@
 -- system baseline rows and sample data, including 15 YouTube dictation lessons.
 -- Post-Flyway usage: also safe to run after all 5 services complete Flyway V1
 -- (CREATE TABLE IF NOT EXISTS is a no-op and flyway_schema_history is untouched).
+-- Run infra/mysql/migrate.ps1 to initialize or recreate the local databases,
+-- apply Flyway, and load this file. Keep direct SQL imports non-destructive.
 -- On an existing installation, SET @dictation_seed_only = 1 in the same
 -- connection to update Dictation lesson fixtures without seeding demo activity.
+-- For production leaderboard samples, use production.mjs seed-leaderboard.
+-- It runs only the leaderboard-only SQL block at the end of this file.
 -- Admin: admin@gmail.com / Admin123; learner: user@gmail.com / User123.
--- Other sample learners use User123!; pham.thi.d@elearning.com is intentionally LOCKED.
+-- The original 16 additional accounts use User123!; pham.thi.d@elearning.com is intentionally LOCKED.
+-- Leaderboard-only fixtures use reserved addresses and have no login credentials.
 -- Users are resolved by email, roles by name. Existing user IDs and profile names are preserved.
 -- All payment fixtures use MOCK; all token/reset fixtures are expired/revoked.
 
@@ -1332,10 +1337,63 @@ WHERE r.name = 'ADMIN';
     SET @seed_u17 = (SELECT id FROM auth_db.users WHERE email = 'vu.duc.thinh@chitchatgo.vn');
     SET @seed_u18 = (SELECT id FROM auth_db.users WHERE email = 'dinh.lan.anh@chitchatgo.vn');
 
+    -- Leaderboard fixtures supplement the sixteen learners already in the demo seed.
+    -- These reserved addresses have no password or external identity.
+    SET @seed_leaderboard_emails = '^rank-demo-(0[1-9]|[1-3][0-9]|4[0-4])@example[.]test$';
+    INSERT INTO auth_db.users (email, full_name, status) VALUES
+    ('rank-demo-01@example.test', 'Nguyễn Hà My', 'ACTIVE'),
+    ('rank-demo-02@example.test', 'Trần Phúc An', 'ACTIVE'),
+    ('rank-demo-03@example.test', 'Lê Bảo Ngọc', 'ACTIVE'),
+    ('rank-demo-04@example.test', 'Phạm Minh Anh', 'ACTIVE'),
+    ('rank-demo-05@example.test', 'Võ Thành Đạt', 'ACTIVE'),
+    ('rank-demo-06@example.test', 'Bùi Tú Linh', 'ACTIVE'),
+    ('rank-demo-07@example.test', 'Đỗ Nhật Minh', 'ACTIVE'),
+    ('rank-demo-08@example.test', 'Ngô Thu Trang', 'ACTIVE'),
+    ('rank-demo-09@example.test', 'Dương Anh Khoa', 'ACTIVE'),
+    ('rank-demo-10@example.test', 'Lý Quỳnh Chi', 'ACTIVE'),
+    ('rank-demo-11@example.test', 'Trương Đức Huy', 'ACTIVE'),
+    ('rank-demo-12@example.test', 'Phan Hải Yến', 'ACTIVE'),
+    ('rank-demo-13@example.test', 'Vũ Bảo Long', 'ACTIVE'),
+    ('rank-demo-14@example.test', 'Đinh Thảo Nhi', 'ACTIVE'),
+    ('rank-demo-15@example.test', 'Nguyễn Quốc Việt', 'ACTIVE'),
+    ('rank-demo-16@example.test', 'Trần Mai Phương', 'ACTIVE'),
+    ('rank-demo-17@example.test', 'Lê Thanh Bình', 'ACTIVE'),
+    ('rank-demo-18@example.test', 'Phạm Khánh Vân', 'ACTIVE'),
+    ('rank-demo-19@example.test', 'Võ Đức Mạnh', 'ACTIVE'),
+    ('rank-demo-20@example.test', 'Bùi Ngọc Ánh', 'ACTIVE'),
+    ('rank-demo-21@example.test', 'Đỗ Minh Quân', 'ACTIVE'),
+    ('rank-demo-22@example.test', 'Ngô Anh Thư', 'ACTIVE'),
+    ('rank-demo-23@example.test', 'Dương Văn Phúc', 'ACTIVE'),
+    ('rank-demo-24@example.test', 'Lý Bảo Trâm', 'ACTIVE'),
+    ('rank-demo-25@example.test', 'Trương Tuấn Anh', 'ACTIVE'),
+    ('rank-demo-26@example.test', 'Phan Hoài Thu', 'ACTIVE'),
+    ('rank-demo-27@example.test', 'Vũ Sơn Tùng', 'ACTIVE'),
+    ('rank-demo-28@example.test', 'Đinh Minh Châu', 'ACTIVE'),
+    ('rank-demo-29@example.test', 'Hồ Quốc Hưng', 'ACTIVE'),
+    ('rank-demo-30@example.test', 'Mai Thanh Huyền', 'ACTIVE'),
+    ('rank-demo-31@example.test', 'Lương Tiến Dũng', 'ACTIVE'),
+    ('rank-demo-32@example.test', 'Tạ Mỹ Linh', 'ACTIVE'),
+    ('rank-demo-33@example.test', 'Cao Đức Toàn', 'ACTIVE'),
+    ('rank-demo-34@example.test', 'Lâm Thảo Nguyên', 'ACTIVE'),
+    ('rank-demo-35@example.test', 'Đặng Gia Bảo', 'ACTIVE'),
+    ('rank-demo-36@example.test', 'Tô Ngọc Diệp', 'ACTIVE'),
+    ('rank-demo-37@example.test', 'Hà Minh Đức', 'ACTIVE'),
+    ('rank-demo-38@example.test', 'Chu Thu Hằng', 'ACTIVE'),
+    ('rank-demo-39@example.test', 'Lưu Quốc Khánh', 'ACTIVE'),
+    ('rank-demo-40@example.test', 'Trịnh Yến Nhi', 'ACTIVE'),
+    ('rank-demo-41@example.test', 'Đào Quang Hải', 'ACTIVE'),
+    ('rank-demo-42@example.test', 'Vương Lan Chi', 'ACTIVE'),
+    ('rank-demo-43@example.test', 'Trần Nhật Tân', 'ACTIVE'),
+    ('rank-demo-44@example.test', 'Nguyễn Kim Oanh', 'ACTIVE')
+    ON DUPLICATE KEY UPDATE id = id;
+
     INSERT INTO auth_db.user_roles (user_id, role_id)
     SELECT u.id, r.id FROM auth_db.users u JOIN auth_db.roles r
         ON r.name = 'USER' OR (u.email = 'admin@gmail.com' AND r.name = 'ADMIN')
-    WHERE u.id IN (@seed_u01, @seed_u02, @seed_u03, @seed_u04, @seed_u05, @seed_u06, @seed_u07, @seed_u08, @seed_u09, @seed_u10, @seed_u11, @seed_u12, @seed_u13, @seed_u14, @seed_u15, @seed_u16, @seed_u17, @seed_u18)
+    WHERE (u.id IN (@seed_u01, @seed_u02, @seed_u03, @seed_u04, @seed_u05, @seed_u06, @seed_u07, @seed_u08,
+                    @seed_u09, @seed_u10, @seed_u11, @seed_u12, @seed_u13, @seed_u14, @seed_u15, @seed_u16,
+                    @seed_u17, @seed_u18)
+           OR u.email REGEXP (@seed_leaderboard_emails COLLATE utf8mb4_unicode_ci))
         AND NOT EXISTS (SELECT 1 FROM auth_db.user_roles ur WHERE ur.user_id = u.id AND ur.role_id = r.id);
 
     UPDATE auth_db.refresh_tokens SET revoked_at = NOW(6)
@@ -2538,6 +2596,26 @@ WHERE r.name = 'ADMIN';
     (26, @seed_u09, 'QUIZ', 10, 10, DATE_SUB('2026-10-20 08:00:00', INTERVAL 9 DAY))
     ON DUPLICATE KEY UPDATE xp = VALUES(xp);
 
+    INSERT INTO learning_db.learner_profiles (user_id, display_name, total_xp)
+    SELECT u.id, u.full_name, 35 + 55 * (14 - MOD(CAST(SUBSTRING(u.email, 11, 2) AS UNSIGNED) - 1, 14))
+    FROM auth_db.users u
+    WHERE u.email REGEXP (@seed_leaderboard_emails COLLATE utf8mb4_unicode_ci)
+    ON DUPLICATE KEY UPDATE user_id = VALUES(user_id);
+
+    -- The default leaderboard shows the current month. Refresh the timestamp of
+    -- these same events on re-import so there is still only one demo event per learner.
+    INSERT INTO learning_db.learning_xp_events (user_id, source_type, source_id, xp, earned_at)
+    SELECT p.user_id, 'DEMO_LEADERBOARD', 1,
+        CASE WHEN u.email REGEXP (@seed_leaderboard_emails COLLATE utf8mb4_unicode_ci) THEN GREATEST(1, p.total_xp)
+             ELSE LEAST(900, p.total_xp DIV 2) END,
+        CURRENT_TIMESTAMP
+    FROM learning_db.learner_profiles p JOIN auth_db.users u ON u.id = p.user_id
+    WHERE u.id IN (@seed_u02, @seed_u03, @seed_u04, @seed_u06, @seed_u07, @seed_u08,
+                   @seed_u09, @seed_u10, @seed_u11, @seed_u12, @seed_u13, @seed_u14,
+                   @seed_u15, @seed_u16, @seed_u17, @seed_u18)
+       OR u.email REGEXP (@seed_leaderboard_emails COLLATE utf8mb4_unicode_ci)
+    ON DUPLICATE KEY UPDATE earned_at = VALUES(earned_at);
+
     INSERT INTO learning_db.learning_activity_days (user_id, activity_date, activity_count, gems_awarded) VALUES
     (@seed_u01, '2026-10-01', 1, 25),
     (@seed_u02, '2026-10-02', 2, 25),
@@ -3366,3 +3444,100 @@ SELECT id, email, status FROM auth_db.users
 WHERE COALESCE(@dictation_seed_only, 0) = 0 AND email IN ('admin@gmail.com', 'user@gmail.com') ORDER BY email;
 SELECT id, title, level, status, price, avg_rating, review_count FROM course_db.courses
 WHERE COALESCE(@dictation_seed_only, 0) = 0 ORDER BY id;
+
+/* BEGIN leaderboard-only
+-- Manual production seed. Keep all application writes in one transaction.
+USE learning_db;
+SET time_zone = '+07:00';
+SET @leaderboard_seed_marker = 'chitchatgo:production-leaderboard-demo:v1';
+SET @leaderboard_seed_lock = 'chitchatgo:production-leaderboard-seed';
+
+CREATE TEMPORARY TABLE leaderboard_seed_checks (
+    lock_acquired BOOLEAN NOT NULL DEFAULT TRUE,
+    emails_available BOOLEAN NOT NULL DEFAULT TRUE,
+    profiles_available BOOLEAN NOT NULL DEFAULT TRUE,
+    CONSTRAINT chk_leaderboard_seed_lock CHECK (lock_acquired = TRUE),
+    CONSTRAINT chk_leaderboard_seed_email_collision CHECK (emails_available = TRUE),
+    CONSTRAINT chk_leaderboard_seed_profile_collision CHECK (profiles_available = TRUE)
+);
+
+INSERT INTO leaderboard_seed_checks (lock_acquired)
+VALUES (COALESCE(GET_LOCK(@leaderboard_seed_lock, 10), FALSE));
+
+-- Inherit the email collation from Auth so both Flyway and older seed schemas work.
+CREATE TEMPORARY TABLE leaderboard_seed_members
+SELECT email FROM auth_db.users WHERE FALSE;
+ALTER TABLE leaderboard_seed_members
+    ADD COLUMN display_name VARCHAR(100) NOT NULL,
+    ADD COLUMN xp INT NOT NULL,
+    ADD COLUMN existing_user_id BIGINT;
+
+INSERT INTO leaderboard_seed_members (email, display_name, xp)
+WITH RECURSIVE member_numbers AS (
+    SELECT 1 AS n
+    UNION ALL
+    SELECT n + 1 FROM member_numbers WHERE n < 60
+)
+SELECT CONCAT('leaderboard-demo-', LPAD(n, 2, '0'), '@example.test'),
+       CONCAT('Học viên mẫu ', LPAD(n, 2, '0')),
+       (61 - n) * 5
+FROM member_numbers;
+
+START TRANSACTION;
+
+UPDATE leaderboard_seed_members m
+JOIN auth_db.users u ON u.email = m.email
+SET m.existing_user_id = u.id;
+
+-- Abort on a reserved address owned by an unrelated account.
+INSERT INTO leaderboard_seed_checks (emails_available)
+SELECT NOT EXISTS (
+    SELECT 1
+    FROM leaderboard_seed_members m
+    JOIN auth_db.users u ON u.id = m.existing_user_id
+    WHERE NOT (CAST(u.biography AS BINARY) <=> CAST(@leaderboard_seed_marker AS BINARY))
+       OR u.status <> 'LOCKED' OR u.password_hash IS NOT NULL OR u.deleted_at IS NOT NULL
+);
+
+INSERT INTO auth_db.users (email, full_name, status, biography)
+SELECT email, display_name, 'LOCKED', @leaderboard_seed_marker
+FROM leaderboard_seed_members
+WHERE existing_user_id IS NULL;
+
+-- An independently restored Auth database can allocate an ID with an orphaned Learning profile.
+INSERT INTO leaderboard_seed_checks (profiles_available)
+SELECT NOT EXISTS (
+    SELECT 1
+    FROM leaderboard_seed_members m
+    JOIN auth_db.users u ON u.email = m.email
+    JOIN learning_db.learner_profiles p ON p.user_id = u.id
+    WHERE m.existing_user_id IS NULL
+);
+
+INSERT INTO learning_db.learner_profiles (user_id, display_name, total_xp)
+SELECT u.id, m.display_name, m.xp
+FROM leaderboard_seed_members m
+JOIN auth_db.users u ON u.email = m.email
+LEFT JOIN learning_db.learner_profiles p ON p.user_id = u.id
+WHERE p.user_id IS NULL;
+
+INSERT INTO learning_db.learning_xp_events (user_id, source_type, source_id, xp, earned_at)
+SELECT u.id, 'DEMO_LEADERBOARD', 1, m.xp, CURRENT_TIMESTAMP
+FROM leaderboard_seed_members m
+JOIN auth_db.users u ON u.email = m.email
+ON DUPLICATE KEY UPDATE earned_at = IF(
+    EXTRACT(YEAR_MONTH FROM learning_xp_events.earned_at) = EXTRACT(YEAR_MONTH FROM CURRENT_TIMESTAMP),
+    learning_xp_events.earned_at,
+    CURRENT_TIMESTAMP
+);
+
+COMMIT;
+
+SELECT COUNT(*) AS leaderboard_demo_members
+FROM leaderboard_seed_members m
+JOIN auth_db.users u ON u.email = m.email
+JOIN learning_db.learning_xp_events e
+    ON e.user_id = u.id AND e.source_type = 'DEMO_LEADERBOARD' AND e.source_id = 1;
+
+DO RELEASE_LOCK(@leaderboard_seed_lock);
+END leaderboard-only */

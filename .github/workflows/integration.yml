@@ -48,7 +48,7 @@ jobs:
         with:
           node-version: 22
       - name: Validate production configuration contracts
-        run: node --test infra/scripts/production-env.test.mjs
+        run: node --test infra/scripts/production-env.test.mjs infra/scripts/deploy-production.test.mjs
       - run: node infra/scripts/create-integration-env.mjs
       - name: Validate local and staging Compose
         run: |

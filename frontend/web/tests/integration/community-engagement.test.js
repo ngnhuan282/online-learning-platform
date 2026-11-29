@@ -350,21 +350,39 @@ test('achievements prevent duplicate reward submissions and refresh the server b
 
 test('leaderboard switches periods and displays the current learner rank', async () => {
   const requests = [];
+  const entries = Array.from({ length: 60 }, (_, index) => ({
+    rank: index + 1,
+    userId: index === 1 ? 1 : index + 2,
+    displayName: `Learner ${index + 1}`,
+    level: 1,
+    xp: 600 - index * 10,
+  }));
   engagementApi.leaderboard = async params => {
     requests.push(params);
+    const start = params.page * params.size;
     return {
       data: {
-        totalPages: 1,
+        totalPages: Math.ceil(entries.length / params.size),
         me: { rank: 2, userId: 1 },
-        content: [{ rank: 2, userId: 1, displayName: 'Learner', level: 1, xp: 20 }],
+        content: entries.slice(start, start + params.size),
       },
     };
   };
   await render('/leaderboard');
   assert.match(document.body.textContent, /Hạng của bạn: 2/);
-  assert.equal(document.querySelector('tr.is-me')?.textContent.includes('Learner'), true);
+  assert.match(document.querySelector('tr.is-me')?.textContent ?? '', /Learner 2/);
+  assert.equal(requests.at(-1).size, 20);
+  for (let page = 0; page < 3; page++) {
+    if (page > 0) await click('Sau');
+    const rows = document.querySelectorAll('.ranking-table tbody tr');
+    assert.equal(rows.length, 20);
+    assert.match(rows[0].textContent, new RegExp(`Learner ${page * 20 + 1}\\b`));
+    assert.equal(requests.at(-1).page, page);
+  }
+  assert.equal(button('Sau').disabled, true);
   await input(document.querySelector('select[aria-label="Bảng xếp hạng"]'), 'all');
   assert.equal(requests.at(-1).period, 'all');
+  assert.equal(requests.at(-1).page, 0);
   assert.equal(document.querySelector('input[type="month"]'), null);
 });
 

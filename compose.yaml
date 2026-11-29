@@ -25,15 +25,15 @@ services:
       LEARNING_DB_PASSWORD: ${LEARNING_DB_PASSWORD:?Set LEARNING_DB_PASSWORD in .env}
       PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?Set PAYMENT_DB_PASSWORD in .env}
       AI_DB_PASSWORD: ${AI_DB_PASSWORD:?Set AI_DB_PASSWORD in .env}
+      MYSQL_SEED_ON_INIT: ${MYSQL_SEED_ON_INIT:-true}
     ports:
       - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
     volumes:
       - mysql_data:/var/lib/mysql
       - ./infra/mysql/init.sql:/docker-entrypoint-initdb.d/01-databases.sql:ro
       - ./infra/mysql/02-users.sh:/docker-entrypoint-initdb.d/02-users.sh:ro
-      # Fresh volume only: creates 71 tables + demo data before services start.
-      # Flyway then baselines at V1 (baseline-on-migrate) and Hibernate validates.
-      - ./infra/mysql/seed-data.sql:/docker-entrypoint-initdb.d/03-seed-data.sql:ro
+      - ./infra/mysql/03-seed-on-init.sh:/docker-entrypoint-initdb.d/03-seed-on-init.sh:ro
+      - ./infra/mysql/seed-data.sql:/seed/seed-data.sql:ro
     healthcheck:
       test: ['CMD-SHELL', 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql --protocol=TCP -h127.0.0.1 -uroot -Nse "SELECT 1" >/dev/null 2>&1']
       interval: 10s
