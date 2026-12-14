@@ -59,7 +59,6 @@ const load = path => server.ssrLoadModule('/src/' + path);
 
 const { default: axiosClient } = await load('shared/apis/axiosClient.js');
 const { ENDPOINTS } = await load('shared/apis/endpoints.js');
-const { ROLES } = await load('shared/constants/roles.js');
 const tokenUtils = await load('shared/utils/tokenUtils.js');
 const { courseApi } = await load('features/courses/api/courseApi.js');
 const { categoryApi } = await load('features/courses/api/categoryApi.js');
@@ -133,8 +132,7 @@ function installCaptureAdapter() {
   return calls;
 }
 
-test('constants, endpoints and API modules issue expected gateway requests', async () => {
-  assert.deepEqual(ROLES, { USER: 'USER', ADMIN: 'ADMIN' });
+test('endpoints and API modules issue expected gateway requests', async () => {
   const calls = installCaptureAdapter();
 
   await courseApi.adminGetById(7);

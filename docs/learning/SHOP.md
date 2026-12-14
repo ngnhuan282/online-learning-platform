@@ -60,7 +60,7 @@ npm run dev
 
 ## Hình ảnh
 
-Sáu asset nguyên bản được tạo bằng ImageGen, lưu tại [public/images/shop](../../frontend/web/public/images/shop). Khung PNG giữ nền và lỗ avatar trong suốt, ảnh đại diện thật nằm phía dưới; không dùng ảnh phản chiếu mẫu trong screenshot. Brief tạo ảnh được ghi ở [PROMPTS.md](../../frontend/web/public/images/shop/PROMPTS.md).
+Sáu asset nguyên bản được tạo bằng ImageGen, lưu tại [public/images/shop](../../frontend/web/public/images/shop). Khung PNG giữ nền và lỗ avatar trong suốt, ảnh đại diện thật nằm phía dưới; không dùng ảnh phản chiếu mẫu trong screenshot.
 
 ## Kiểm tra
 
