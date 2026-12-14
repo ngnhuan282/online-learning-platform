@@ -242,7 +242,6 @@ test('all reusable JSX components, layouts and guards compile', async () => {
     'shared/components/EmptyState.jsx',
     'shared/components/ErrorState.jsx',
     'shared/components/ConfirmDialog.jsx',
-    'shared/components/PageHeader.jsx',
     'shared/components/StatusChip.jsx',
     'layouts/UserLayout.jsx',
     'layouts/AdminLayout.jsx',

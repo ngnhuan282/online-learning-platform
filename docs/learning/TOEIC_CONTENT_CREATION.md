@@ -64,7 +64,6 @@ theo nội dung thực tế. Các hiệu chỉnh và mã SHA-256 của nguồn �
 File PDF gốc được giữ nguyên. Khi biên soạn từ tài liệu mới, cần đối chiếu lại nội dung
 và đáp án với đúng nguồn, không tái sử dụng kết quả OCR của tài liệu khác.
 
-Chi tiết nguồn và các hiệu chỉnh đã ghi nhận: [Ghi chú dữ liệu TOEIC](../../infra/scripts/toeic/README.md).
 Để thêm nội dung tiếp theo, dùng Admin hoặc mẫu Excel/CSV ở mục 5.
 
 ## 4. Các file đầu ra
@@ -74,8 +73,6 @@ Chi tiết nguồn và các hiệu chỉnh đã ghi nhận: [Ghi chú dữ liệ
 | `backend/learning-service/src/main/resources/toeic/ets2024-reading.json` | 10 bộ đề, 40 bản ghi bài học, 1.000 câu, đáp án và lời giải; chỉ đóng gói ở backend |
 | `frontend/web/public/toeic-assets/ets2024-reading/` | Hình câu hỏi và đoạn đọc từ đề không có đáp án |
 | `$TOEIC_ARCHIVES_DIR/toeic-reading/test01.tar.gz` … `test10.tar.gz` | Mười gói ảnh Reading lưu ngoài Git. Frontend giải nén chúng vào `public` |
-| `docs/learning/TOEIC_SOURCE_AUDIT.json` | Tham chiếu nguồn, SHA-256, kết quả đối chiếu và hiệu chỉnh |
-| `infra/scripts/toeic/source-overrides/` | Bằng chứng đối chiếu và hiệu chỉnh nguồn; không dùng khi ứng dụng chạy |
 
 Không chép JSON chứa đáp án vào `public` hoặc import nó từ frontend. Learning Service
 nạp seed khi khởi động; Admin có thể chỉnh nội dung đã nạp trong database.

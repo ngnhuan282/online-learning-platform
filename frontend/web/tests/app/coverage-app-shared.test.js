@@ -54,7 +54,6 @@ const { default: SiteHeader } = await load('shared/components/SiteHeader.jsx');
 const { default: SiteFooter } = await load('shared/components/SiteFooter.jsx');
 const { default: LanguageSwitcher } = await load('shared/components/LanguageSwitcher.jsx');
 const { default: LearnerAvatar } = await load('shared/components/LearnerAvatar.jsx');
-const { default: PageHeader } = await load('shared/components/PageHeader.jsx');
 const { default: ScrollToSection } = await load('shared/components/ScrollToSection.jsx');
 const { default: MainLayout } = await load('layouts/MainLayout.jsx');
 const { default: UserLayout } = await load('layouts/UserLayout.jsx');
@@ -255,7 +254,7 @@ test('AccountMenu opens menu, exercises avatar fallback, navigation items, admin
   }
 });
 
-test('SiteHeader, SiteFooter policy dialogs, LanguageSwitcher, PageHeader and ScrollToSection interact cleanly', async () => {
+test('SiteHeader, SiteFooter policy dialogs, LanguageSwitcher and ScrollToSection interact cleanly', async () => {
   let scrolledIntoView = 0;
   dom.window.HTMLElement.prototype.scrollIntoView = () => {
     scrolledIntoView++;
@@ -271,7 +270,6 @@ test('SiteHeader, SiteFooter policy dialogs, LanguageSwitcher, PageHeader and Sc
           'div',
           null,
           h(ScrollToSection),
-          h(PageHeader, { badge: 'Beta', title: 'Tiêu đề trang', subtitle: 'Mô tả ngắn' }),
           h(SiteHeader),
           h(LanguageSwitcher),
           h('section', { id: 'target-section' }, 'Target'),
